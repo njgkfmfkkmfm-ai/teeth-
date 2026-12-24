@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Portal — بوابة المريض</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f4f7f9;
+      --surface: #ffffff;
+      --teal: #0f766e;
+      --teal-soft: #e6f4f1;
+      --blue: #0284c7;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; font-family: "Cairo", system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+
+    /* Auth */
+    .auth-wrap {
+      min-height: 100vh; display: grid; place-items: center; padding: 20px;
+      background: linear-gradient(160deg, #eef7f6 0%, var(--bg) 55%, #eaf4fb 100%);
+    }
+    .auth-card {
+      width: 100%; max-width: 540px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 22px; padding: 28px; box-shadow: var(--shadow);
+    }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 5px; border-radius: 12px; margin-bottom: 16px; }
+    .tab-btn { border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .tab-btn.active { background: #fff; color: var(--teal); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 11px; font-size: 14px; background: #fff; margin-bottom: 11px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--teal); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 700; background: #f8fafc; cursor: pointer; }
+    .chip input { width: auto; margin: 0; }
+
+    .btn { border: 0; border-radius: 11px; padding: 10px 16px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .btn-primary { background: var(--teal); color: #fff; width: 100%; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    /* Topbar */
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 11px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      position: sticky; top: 0; z-index: 40;
+    }
+    .badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--teal-soft); color: var(--teal); }
+    .badge.admin { background: #dbeafe; color: #1d4ed8; }
+
+    .container { max-width: 1160px; margin: 18px auto; padding: 0 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+
+    /* هيدر المريض ثابت بدون انضغاط تلقائي */
+    .patient-header-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .patient-top-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .avatar-circle {
+      width: 48px; height: 48px; border-radius: 50%; background: var(--teal-soft); color: var(--teal);
+      display: grid; place-items: center; font-weight: 800; font-size: 19px; flex-shrink: 0;
+    }
+
+    .patient-meta-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .meta-pill {
+      white-space: nowrap; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+    }
+
+    /* شريط الأقسام: سكرول يدوي فقط */
+    .sections-track {
+      display: flex; gap: 8px; overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px;
+      padding-bottom: 4px;
+    }
+    .sec-btn {
+      white-space: nowrap;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 7px 15px; border-radius: 999px; font-weight: 700; font-size: 13px;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .sec-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+    .alert-box { background: var(--danger-bg); border: 1px solid #fecaca; color: var(--danger); border-radius: 14px; padding: 12px 16px; font-weight: 700; margin-bottom: 14px; }
+    .queue-banner {
+      background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff;
+      border-radius: 16px; padding: 16px 20px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+    .status { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .status.waiting { background: var(--warn-bg); color: var(--warn); }
+    .status.called { background: var(--ok-bg); color: var(--ok); }
+    .status.done { background: #e2e8f0; color: #334155; }
+
+    .qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border: 1px dashed var(--border); border-radius: 14px; background: #fafcfd; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error-msg { color: var(--danger); font-weight: 700; font-size: 13px; margin-bottom: 10px; }
+    .toast-box { position: fixed; bottom: 20px; left: 20px; z-index: 999; display: grid; gap: 8px; max-width: 340px; }
+    .toast { background: #0f172a; color: #fff; padding: 12px 15px; border-radius: 12px; border-right: 4px solid #22c55e; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+  </style>
+</head>
+<body>
+
+  <!-- ========= شاشة الدخول والتسجيل والخطوة 2 ========= -->
+  <div id="authScreen" class="auth-wrap">
+    <div class="auth-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div>
+          <h1 style="margin:0; font-size:22px; color:var(--teal);">Patient Portal</h1>
+          <div class="muted">بوابة متابعة الحالات والمواعيد</div>
+        </div>
+        <span class="badge" id="authClaimBadge" style="display:none;">ربط QR</span>
+      </div>
+
+      <div id="authStep1">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">تسجيل دخول</button>
+          <button class="tab-btn" id="tabSignup" onclick="switchAuthTab('signup')">إنشاء حساب</button>
+        </div>
+        <div id="authError" class="error-msg hidden"></div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="loginEmail" required placeholder="name@example.com" />
+          <label>كلمة المرور</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" />
+          <button type="submit" class="btn btn-primary">تسجيل دخول</button>
+        </form>
+
+        <form id="signupForm" class="hidden" onsubmit="handleSignup(event)">
+          <label>الاسم الكامل</label>
+          <input type="text" id="signupName" required placeholder="الاسم ثلاثي" />
+          <div class="grid-2" style="gap:10px;">
+            <div>
+              <label>رقم الهاتف</label>
+              <input type="tel" id="signupPhone" required placeholder="01xxxxxxxxx" />
+            </div>
+            <div>
+              <label>الفئة</label>
+              <select id="signupCategory" required>
+                <option value="ذكر بالغ">ذكر بالغ</option>
+                <option value="أنثى بالغة">أنثى بالغة</option>
+                <option value="طفل ذكر">طفل ذكر</option>
+                <option value="طفلة أنثى">طفلة أنثى</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div>
+              <label>فصيلة الدم (اختياري)</label>
+              <select id="signupBlood">
+                <option value="">غير محدد</option>
+                <option value="A+">A+</option><option value="A-">A-</option>
+                <option value="B+">B+</option><option value="B-">B-</option>
+                <option value="O+">O+</option><option value="O-">O-</option>
+                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+              </select>
+            </div>
+            <div>
+              <label>حساسية / ملاحظة احتياطية</label>
+              <input type="text" id="signupAllergy" placeholder="مثال: بنسلين" />
+            </div>
+          </div>
+          <label>الأمراض المزمنة / الاحتياطية</label>
+          <div class="chips" id="signupChips">
+            <label class="chip"><input type="checkbox" value="السكري" /> السكري</label>
+            <label class="chip"><input type="checkbox" value="الضغط" /> الضغط</label>
+            <label class="chip"><input type="checkbox" value="الغدة الدرقية" /> الغدة الدرقية</label>
+            <label class="chip"><input type="checkbox" value="أمراض القلب" /> أمراض القلب</label>
+          </div>
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="signupEmail" required />
+          <label>كلمة المرور</label>
+          <input type="password" id="signupPassword" required minlength="6" />
+          <button type="submit" class="btn btn-primary">متابعة للخطوة الثانية</button>
+        </form>
+      </div>
+
+      <div id="authStep2" class="hidden">
+        <h2 style="margin:0 0 6px; font-size:18px;">تم إنشاء الحساب بنجاح</h2>
+        <p class="muted">اختر وجهتك الأولى:</p>
+        <div style="display:grid; gap:10px;">
+          <button class="btn btn-outline" style="text-align:right;" onclick="finishOnboarding('prescriptions')">1. متابعة الروشتة</button>
+          <button class="btn btn-outline" style="text-align:right;" onclick="finishOnboarding('overview')">2. تتبع الملف والنشاط عند الدكتور</button>
+          <button class="btn btn-outline" style="text-align:right;" onclick="finishOnboarding('appointments')">3. حجز أو متابعة ميعاد وترتيب الدور</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========= التطبيق الرئيسي ========= -->
+  <div id="appScreen" class="hidden">
+    <header class="topbar">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <strong id="headerClinic" style="color:var(--teal); font-size:18px;"></strong>
+        <span class="muted" id="headerDoctor"></span>
+        <span id="roleBadge" class="badge"></span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="headerUser" style="font-weight:700; font-size:13px;"></span>
+        <button class="btn btn-outline btn-sm" onclick="window.print()">طباعة / PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="logout()">خروج</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- ====== لوحة الأدمن ====== -->
+      <section id="adminView" class="hidden">
+        <div class="sections-track" style="border:0; padding:0 0 4px; margin-bottom:14px;">
+          <button class="sec-btn active" onclick="showAdminTab('queue', this)">الأدوار والحجوزات</button>
+          <button class="sec-btn" onclick="showAdminTab('qr', this)">توليد QR وربط مريض</button>
+          <button class="sec-btn" onclick="showAdminTab('records', this)">الروشتات والزيارات</button>
+          <button class="sec-btn" onclick="showAdminTab('settings', this)">إعدادات العيادة</button>
+        </div>
+
+        <div id="adminTab-queue">
+          <div class="grid-3">
+            <div class="card"><div class="muted">الدور الحالي</div><div id="admCurrentTurn" style="font-size:28px;font-weight:800;color:var(--teal);">#0</div></div>
+            <div class="card"><div class="muted">في الانتظار</div><div id="admWaiting" style="font-size:28px;font-weight:800;color:var(--blue);">0</div></div>
+            <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+              <button class="btn btn-primary" onclick="callNextTurn()">نداء الدور التالي وإرسال إشعار</button>
+              <button class="btn btn-outline btn-sm" onclick="resetQueue()">إنهاء الأدوار</button>
+            </div>
+          </div>
+          <div class="card">
+            <table>
+              <thead><tr><th>الدور</th><th>المريض</th><th>الفئة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead>
+              <tbody id="admQueueBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="adminTab-qr" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top:0;">إنشاء كود QR لربط ملف مريض</h3>
+              <form onsubmit="generatePatientQr(event)">
+                <label>اختر المريض</label><select id="qrPatientSelect"></select>
+                <label>كود الربط</label><input type="text" id="qrClaimCode" required value="CLM-901" />
+                <button type="submit" class="btn btn-blue">توليد رمز QR</button>
+              </form>
+            </div>
+            <div class="card qr-box">
+              <div id="qrCanvas"></div>
+              <div id="qrLinkText" class="muted" style="word-break:break-all; text-align:center;"></div>
+              <button class="btn btn-outline btn-sm" onclick="copyQrLink()">نسخ رابط الربط</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="adminTab-records" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top:0;">إضافة روشتة</h3>
+              <form onsubmit="adminAddRx(event)">
+                <label>المريض</label><select id="admRxPatient"></select>
+                <label>الدواء</label><input type="text" id="admRxMed" required />
+                <label>الجرعة</label><input type="text" id="admRxDose" required />
+                <button type="submit" class="btn btn-primary">حفظ الروشتة</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3 style="margin-top:0;">إضافة زيارة</h3>
+              <form onsubmit="adminAddVisit(event)">
+                <label>المريض</label><select id="admVisitPatient"></select>
+                <label>التشخيص</label><input type="text" id="admVisitDiag" required />
+                <label>ملاحظات</label><textarea id="admVisitNotes" rows="2"></textarea>
+                <button type="submit" class="btn btn-blue">حفظ الزيارة</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div id="adminTab-settings" class="hidden">
+          <div class="card" style="max-width:580px;">
+            <h3 style="margin-top:0;">تعديل بيانات العيادة والدكتور</h3>
+            <form onsubmit="saveSettings(event)">
+              <label>اسم العيادة</label><input type="text" id="setClinic" required />
+              <label>اسم الدكتور</label><input type="text" id="setDoctor" required />
+              <label>التخصص</label><input type="text" id="setSpec" />
+              <button type="submit" class="btn btn-primary">حفظ</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== بوابة المريض بهيدر والأقسام (سكرول يدوي فقط) ====== -->
+      <section id="patientView" class="hidden">
+        <div class="patient-header-card">
+          <div class="patient-top-row">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div class="avatar-circle" id="pAvatar">م</div>
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong id="pName" style="font-size:18px;"></strong>
+                  <span class="badge" id="pCode"></span>
+                </div>
+                <div class="muted" id="pContact"></div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="badge" id="headerTurnPill" style="background:#f0f9ff; color:var(--blue);">الدور: -</span>
+              <button class="btn btn-outline btn-sm" onclick="showPatientTab('appointments')">متابعة الدور</button>
+            </div>
+          </div>
+
+          <div class="patient-meta-strip" id="pMetaStrip"></div>
+
+          <div class="sections-track" id="sectionsTrack">
+            <button class="sec-btn" id="pt-overview" onclick="showPatientTab('overview')">نظرة عامة</button>
+            <button class="sec-btn" id="pt-visits" onclick="showPatientTab('visits')">الزيارات</button>
+            <button class="sec-btn" id="pt-prescriptions" onclick="showPatientTab('prescriptions')">الروشتات</button>
+            <button class="sec-btn" id="pt-labs" onclick="showPatientTab('labs')">التحاليل</button>
+            <button class="sec-btn" id="pt-scans" onclick="showPatientTab('scans')">الأشعة</button>
+            <button class="sec-btn" id="pt-invoices" onclick="showPatientTab('invoices')">الفواتير</button>
+            <button class="sec-btn" id="pt-appointments" onclick="showPatientTab('appointments')">المواعيد والأدوار</button>
+            <button class="sec-btn" id="pt-docs" onclick="showPatientTab('docs')">المستندات</button>
+          </div>
+        </div>
+
+        <div id="claimBanner" class="card" style="border-color:var(--blue); background:#f0f9ff;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <strong>ربط ملف QR بحسابك</strong>
+              <div class="muted">أدخل كود الـ QR لربط السجلات والروشتات بحسابك الحالي.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="claimCodeInput" placeholder="CLM-901" style="width:150px; margin:0;" />
+              <button class="btn btn-blue btn-sm" onclick="claimQrRecord()">ربط بحسابي</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="queueBanner" class="queue-banner hidden">
+          <div><small>ترتيبك</small><div id="pTurn" style="font-size:28px;font-weight:800;">#-</div></div>
+          <div><small>الدور الحالي</small><div id="pLiveTurn" style="font-size:28px;font-weight:800;">#0</div></div>
+          <div><small>المتبقي</small><div id="pRemaining" style="font-size:28px;font-weight:800;">-</div></div>
+        </div>
+
+        <div id="pAllergyBox" class="alert-box hidden"></div>
+
+        <div id="pPanel-overview" class="card hidden"></div>
+        <div id="pPanel-visits" class="card hidden"></div>
+        <div id="pPanel-prescriptions" class="card hidden"></div>
+        <div id="pPanel-labs" class="card hidden"><p class="muted">لا توجد تحاليل مسجلة.</p></div>
+        <div id="pPanel-scans" class="card hidden"><p class="muted">لا توجد أشعة مسجلة.</p></div>
+        <div id="pPanel-invoices" class="card hidden"><p class="muted">لا توجد فواتير مستحقة.</p></div>
+        <div id="pPanel-appointments" class="card hidden">
+          <h3 style="margin-top:0;">حجز ميعاد جديد</h3>
+          <form onsubmit="bookAppointment(event)" class="grid-3" style="align-items:end;">
+            <div><label>التاريخ</label><input type="date" id="bookDate" required /></div>
+            <div><label>السبب</label><input type="text" id="bookReason" required placeholder="كشف / متابعة" /></div>
+            <div><button type="submit" class="btn btn-primary">تأكيد الحجز</button></div>
+          </form>
+          <div id="pApptsList" style="margin-top:12px;"></div>
+        </div>
+        <div id="pPanel-docs" class="card hidden"><p class="muted">لا توجد مستندات مرفقة.</p></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastBox" class="toast-box"></div>
+
+  <script>
+    const DB = {
+      settings: { clinicName: "Lotus Clinic", doctorName: "د. أحمد محمود", specialty: "طب وجراحة الفم والأسنان" },
+      currentTurn: 0,
+      qrClaims: { "CLM-901": "pt-1" },
+      users: [
+        { uid: "admin-1", role: "admin", fullName: "الأدمن", email: "admin@clinic.local", password: "123456", phone: "01000000000" },
+        {
+          uid: "pt-1", role: "patient", code: "PT-EG-901", fullName: "سلمى حسن محمد",
+          email: "salma@example.com", password: "123456", phone: "01111111111",
+          category: "أنثى بالغة", bloodType: "O+", conditions: ["السكري"], allergy: "بنسلين - متوسطة"
+        }
+      ],
+      appointments: [
+        { id: "a-1", ownerUid: "pt-1", patientName: "سلمى حسن محمد", category: "أنثى بالغة", date: "2026-12-23", reason: "متابعة حشو عصب", queueNumber: 1, status: "waiting" }
+      ],
+      prescriptions: [
+        { id: "rx-1", ownerUid: "pt-1", medicine: "أوجمنتين 1 جم", dosage: "قرص كل 12 ساعة لمدة 5 أيام", date: "2026-12-20" }
+      ],
+      visits: [
+        { id: "v-1", ownerUid: "pt-1", diagnosis: "مراجعة ومتابعة علاج", notes: "حالة مستقرة", date: "2026-12-20" }
+      ]
+    };
+
+    let currentUser = null;
+    let pendingUser = null;
+    let lastQrUrl = "";
+    const urlClaim = new URLSearchParams(location.search).get("claim") || "";
+    if (urlClaim) {
+      document.getElementById("authClaimBadge").style.display = "inline-block";
+      document.getElementById("claimCodeInput").value = urlClaim;
+    }
+
+    function notify(msg) {
+      const box = document.getElementById("toastBox");
+      const el = document.createElement("div");
+      el.className = "toast"; el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+      if ("Notification" in window && Notification.permission === "granted") new Notification("Patient Portal", { body: msg });
+    }
+
+    function syncBranding() {
+      document.getElementById("headerClinic").textContent = DB.settings.clinicName;
+      document.getElementById("headerDoctor").textContent = "— " + DB.settings.doctorName;
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById("authError").classList.add("hidden");
+      document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+      document.getElementById("tabSignup").classList.toggle("active", tab === "signup");
+      document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+      document.getElementById("signupForm").classList.toggle("hidden", tab !== "signup");
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("loginPassword").value;
+      const u = DB.users.find(x => x.email.toLowerCase() === email && x.password === pass);
+      if (!u) {
+        const err = document.getElementById("authError");
+        err.textContent = "بيانات الدخول غير صحيحة."; err.classList.remove("hidden"); return;
+      }
+      enterApp(u, u.role === "admin" ? "queue" : "overview");
+    }
+
+    function handleSignup(e) {
+      e.preventDefault();
+      const email = document.getElementById("signupEmail").value.trim().toLowerCase();
+      if (DB.users.some(x => x.email.toLowerCase() === email)) {
+        const err = document.getElementById("authError");
+        err.textContent = "البريد مسجل مسبقاً."; err.classList.remove("hidden"); return;
+      }
+      const conditions = Array.from(document.querySelectorAll("#signupChips input:checked")).map(c => c.value);
+      pendingUser = {
+        uid: "pt-" + Date.now(), code: "PT-" + Math.floor(100 + Math.random() * 900),
+        role: "patient", fullName: document.getElementById("signupName").value.trim(),
+        phone: document.getElementById("signupPhone").value.trim(),
+        category: document.getElementById("signupCategory").value,
+        bloodType: document.getElementById("signupBlood").value,
+        allergy: document.getElementById("signupAllergy").value.trim(),
+        conditions, email, password: document.getElementById("signupPassword").value
+      };
+      DB.users.push(pendingUser);
+      document.getElementById("authStep1").classList.add("hidden");
+      document.getElementById("authStep2").classList.remove("hidden");
+      if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    }
+
+    function finishOnboarding(tab) {
+      if (!pendingUser) return;
+      enterApp(pendingUser, tab);
+      pendingUser = null;
+    }
+
+    function enterApp(user, tab) {
+      currentUser = user;
+      syncBranding();
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("headerUser").textContent = user.fullName;
+
+      const badge = document.getElementById("roleBadge");
+      if (user.role === "admin") {
+        badge.textContent = "الأدمن"; badge.className = "badge admin";
+        document.getElementById("adminView").classList.remove("hidden");
+        document.getElementById("patientView").classList.add("hidden");
+        document.getElementById("setClinic").value = DB.settings.clinicName;
+        document.getElementById("setDoctor").value = DB.settings.doctorName;
+        document.getElementById("setSpec").value = DB.settings.specialty;
+        renderAdmin();
+      } else {
+        badge.textContent = "ملف المريض"; badge.className = "badge";
+        document.getElementById("patientView").classList.remove("hidden");
+        document.getElementById("adminView").classList.add("hidden");
+        document.getElementById("bookDate").value = new Date().toISOString().split("T")[0];
+        renderPatientHero();
+        showPatientTab(tab || "overview");
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById("appScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      document.getElementById("authStep1").classList.remove("hidden");
+      document.getElementById("authStep2").classList.add("hidden");
+    }
+
+    function claimQrRecord() {
+      const code = document.getElementById("claimCodeInput").value.trim().toUpperCase();
+      const targetUid = DB.qrClaims[code];
+      if (!targetUid) return notify("كود الـ QR غير صحيح أو مستخدم.");
+      DB.appointments.forEach(a => { if (a.ownerUid === targetUid) a.ownerUid = currentUser.uid; });
+      DB.prescriptions.forEach(r => { if (r.ownerUid === targetUid) r.ownerUid = currentUser.uid; });
+      DB.visits.forEach(v => { if (v.ownerUid === targetUid) v.ownerUid = currentUser.uid; });
+      delete DB.qrClaims[code];
+      notify("تم ربط السجلات بحسابك بنجاح.");
+      renderPatientHero();
+      renderPatientData();
+    }
+
+    function showAdminTab(tab, btn) {
+      ["queue", "qr", "records", "settings"].forEach(t => document.getElementById("adminTab-" + t).classList.toggle("hidden", t !== tab));
+      document.querySelectorAll("#adminView .sec-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    }
+
+    function renderAdmin() {
+      document.getElementById("admCurrentTurn").textContent = "#" + DB.currentTurn;
+      document.getElementById("admWaiting").textContent = DB.appointments.filter(a => a.status === "waiting").length;
+      document.getElementById("admQueueBody").innerHTML = DB.appointments.map(a => `
+        <tr>
+          <td><strong>#${a.queueNumber}</strong></td><td>${a.patientName}</td><td>${a.category || "-"}</td><td>${a.date}</td>
+          <td><span class="status ${a.status}">${a.status === "waiting" ? "انتظار" : a.status === "called" ? "تم النداء" : "مكتمل"}</span></td>
+          <td>${a.status === "waiting" ? `<button class="btn btn-blue btn-sm" onclick="callTurn('${a.id}')">نداء</button>` : a.status === "called" ? `<button class="btn btn-outline btn-sm" onclick="doneTurn('${a.id}')">إنهاء</button>` : ""}</td>
+        </tr>
+      `).join("");
+
+      const pts = DB.users.filter(u => u.role === "patient");
+      const opts = pts.map(p => `<option value="${p.uid}">${p.fullName}</option>`).join("");
+      ["qrPatientSelect", "admRxPatient", "admVisitPatient"].forEach(id => document.getElementById(id).innerHTML = opts);
+    }
+
+    function generatePatientQr(e) {
+      e.preventDefault();
+      const uid = document.getElementById("qrPatientSelect").value;
+      const code = document.getElementById("qrClaimCode").value.trim().toUpperCase();
+      DB.qrClaims[code] = uid;
+      const base = location.href.split("?")[0];
+      lastQrUrl = `${base}?claim=${encodeURIComponent(code)}`;
+      const box = document.getElementById("qrCanvas");
+      box.innerHTML = "";
+      if (window.QRCode) new QRCode(box, { text: lastQrUrl, width: 150, height: 150 });
+      else box.textContent = code;
+      document.getElementById("qrLinkText").textContent = lastQrUrl;
+      notify("تم توليد رمز QR.");
+    }
+
+    function copyQrLink() {
+      if (!lastQrUrl) return notify("ولّد رمز QR أولاً.");
+      navigator.clipboard?.writeText(lastQrUrl);
+      notify("تم نسخ رابط الربط.");
+    }
+
+    function callNextTurn() {
+      const next = DB.appointments.find(a => a.status === "waiting");
+      if (!next) return notify("لا يوجد مرضى في الانتظار.");
+      callTurn(next.id);
+    }
+    function callTurn(id) {
+      const a = DB.appointments.find(x => x.id === id);
+      if (!a) return;
+      a.status = "called"; DB.currentTurn = a.queueNumber;
+      renderAdmin(); notify(`تم نداء الدور #${a.queueNumber} (${a.patientName}).`);
+    }
+    function doneTurn(id) { const a = DB.appointments.find(x => x.id === id); if (a) { a.status = "done"; renderAdmin(); } }
+    function resetQueue() { DB.appointments.forEach(a => { if (a.status !== "done") a.status = "done"; }); DB.currentTurn = 0; renderAdmin(); }
+
+    function adminAddRx(e) {
+      e.preventDefault();
+      DB.prescriptions.unshift({ id: "rx-" + Date.now(), ownerUid: document.getElementById("admRxPatient").value, medicine: document.getElementById("admRxMed").value.trim(), dosage: document.getElementById("admRxDose").value.trim(), date: new Date().toISOString().split("T")[0] });
+      e.target.reset(); notify("تمت إضافة الروشتة.");
+    }
+    function adminAddVisit(e) {
+      e.preventDefault();
+      DB.visits.unshift({ id: "v-" + Date.now(), ownerUid: document.getElementById("admVisitPatient").value, diagnosis: document.getElementById("admVisitDiag").value.trim(), notes: document.getElementById("admVisitNotes").value.trim(), date: new Date().toISOString().split("T")[0] });
+      e.target.reset(); notify("تم تسجيل الزيارة.");
+    }
+    function saveSettings(e) {
+      e.preventDefault();
+      DB.settings.clinicName = document.getElementById("setClinic").value.trim();
+      DB.settings.doctorName = document.getElementById("setDoctor").value.trim();
+      DB.settings.specialty = document.getElementById("setSpec").value.trim();
+      syncBranding(); notify("تم حفظ الإعدادات.");
+    }
+
+    function renderPatientHero() {
+      document.getElementById("pAvatar").textContent = (currentUser.fullName || "م").slice(0, 1);
+      document.getElementById("pName").textContent = currentUser.fullName;
+      document.getElementById("pContact").textContent = `${currentUser.phone || ""} • ${currentUser.email}`;
+      document.getElementById("pCode").textContent = currentUser.code || "PT-NEW";
+
+      const visitsCount = DB.visits.filter(v => v.ownerUid === currentUser.uid).length;
+      const conds = (currentUser.conditions || []).join("، ") || "لا يوجد";
+      const pills = [
+        `الفئة: ${currentUser.category || "-"}`,
+        `فصيلة الدم (اختياري): ${currentUser.bloodType || "غير محدد"}`,
+        `الأمراض المزمنة: ${conds}`,
+        `الزيارات: ${visitsCount}`
+      ];
+      document.getElementById("pMetaStrip").innerHTML = pills.map(t => `<span class="meta-pill">${t}</span>`).join("");
+
+      const ab = document.getElementById("pAllergyBox");
+      if (currentUser.allergy) { ab.textContent = "تنبيه حساسية: " + currentUser.allergy; ab.classList.remove("hidden"); }
+      else ab.classList.add("hidden");
+    }
+
+    function showPatientTab(tab) {
+      ["overview", "visits", "prescriptions", "labs", "scans", "invoices", "appointments", "docs"].forEach(t => {
+        document.getElementById("pPanel-" + t).classList.toggle("hidden", t !== tab);
+        document.getElementById("pt-" + t).classList.toggle("active", t === tab);
+      });
+      renderPatientData();
+    }
+
+    function bookAppointment(e) {
+      e.preventDefault();
+      const nextNum = DB.appointments.length ? Math.max(...DB.appointments.map(a => a.queueNumber)) + 1 : 1;
+      DB.appointments.push({ id: "a-" + Date.now(), ownerUid: currentUser.uid, patientName: currentUser.fullName, category: currentUser.category || "", date: document.getElementById("bookDate").value, reason: document.getElementById("bookReason").value.trim(), queueNumber: nextNum, status: "waiting" });
+      e.target.reset(); notify(`تم تأكيد الحجز — رقم دورك #${nextNum}.`); renderPatientData();
+    }
+
+    function renderPatientData() {
+      const myApts = DB.appointments.filter(a => a.ownerUid === currentUser.uid);
+      const active = myApts.find(a => a.status === "waiting" || a.status === "called");
+      const banner = document.getElementById("queueBanner");
+      const pill = document.getElementById("headerTurnPill");
+
+      if (active) {
+        banner.classList.remove("hidden");
+        document.getElementById("pTurn").textContent = "#" + active.queueNumber;
+        document.getElementById("pLiveTurn").textContent = "#" + DB.currentTurn;
+        const left = Math.max(0, active.queueNumber - DB.currentTurn);
+        document.getElementById("pRemaining").textContent = active.status === "called" ? "دورك الآن" : `${left} دور`;
+        pill.textContent = `دورك #${active.queueNumber} • متبقي ${active.status === "called" ? "0" : left}`;
+      } else {
+        banner.classList.add("hidden");
+        pill.textContent = "لا يوجد دور نشط";
+      }
+
+      document.getElementById("pApptsList").innerHTML = myApts.map(a => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;"><span><strong>#${a.queueNumber}</strong> — ${a.reason} (${a.date})</span><span class="status ${a.status}">${a.status === "waiting" ? "انتظار" : a.status === "called" ? "دورك الآن" : "مكتمل"}</span></div>`).join("") || `<p class="muted">لا توجد مواعيد.</p>`;
+
+      const myRx = DB.prescriptions.filter(r => r.ownerUid === currentUser.uid);
+      document.getElementById("pPanel-prescriptions").innerHTML = `<h3 style="margin-top:0;">الروشتات</h3>` + (myRx.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${r.medicine}</strong> — ${r.dosage} <div class="muted">${r.date}</div></div>`).join("") || `<p class="muted">لا توجد روشتات.</p>`);
+
+      const myVisits = DB.visits.filter(v => v.ownerUid === currentUser.uid);
+      document.getElementById("pPanel-visits").innerHTML = `<h3 style="margin-top:0;">الزيارات</h3>` + (myVisits.map(v => `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${v.diagnosis}</strong> <div class="muted">${v.notes} • ${v.date}</div></div>`).join("") || `<p class="muted">لا توجد زيارات.</p>`);
+
+      document.getElementById("pPanel-overview").innerHTML = `<h3 style="margin-top:0;">نظرة عامة</h3><p>الفئة: <strong>${currentUser.category || "-"}</strong> | فصيلة الدم: <strong>${currentUser.bloodType || "غير محدد"}</strong></p><p>الأمراض المزمنة: <strong>${(currentUser.conditions || []).join("، ") || "لا يوجد"}</strong></p>`;
+    }
+
+    syncBranding();
+  </script>
+</body>
+</html>
